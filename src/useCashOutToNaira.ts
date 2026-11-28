@@ -28,6 +28,7 @@ export interface UseCashOutToNairaResult {
   phase: CashOutToNairaPhase;
   status: TransactionStatus | string | undefined;
   transactionId: string | undefined;
+  transaction: AnchorTransaction | undefined;
   url: string | undefined;
   txHash: string | undefined;
   error: NairaRampError | undefined;
@@ -42,6 +43,7 @@ export function useCashOutToNaira({
   const [phase, setPhase] = useState<CashOutToNairaPhase>("idle");
   const [status, setStatus] = useState<TransactionStatus | string | undefined>(undefined);
   const [transactionId, setTransactionId] = useState<string | undefined>(undefined);
+  const [transaction, setTransaction] = useState<AnchorTransaction | undefined>(undefined);
   const [url, setUrl] = useState<string | undefined>(undefined);
   const [txHash, setTxHash] = useState<string | undefined>(undefined);
   const [error, setError] = useState<NairaRampError | undefined>(undefined);
@@ -72,6 +74,7 @@ export function useCashOutToNaira({
       setPhase("idle");
       setStatus(undefined);
       setTransactionId(undefined);
+      setTransaction(undefined);
       setUrl(undefined);
       setTxHash(undefined);
       setError(undefined);
@@ -89,6 +92,7 @@ export function useCashOutToNaira({
       phaseRef.current = "starting";
       if (isMountedRef.current) {
         setPhase("starting");
+        setTransaction(undefined);
         setError(undefined);
         setTxHash(undefined);
       }
@@ -125,10 +129,16 @@ export function useCashOutToNaira({
       const subscription = ramp.watch(id, {
         onStatus: (
           nextStatus: TransactionStatus | string,
-          transaction?: AnchorTransaction
+          tx?: AnchorTransaction
         ) => {
           if (!isMountedRef.current || attemptId !== attemptIdRef.current) return;
           setStatus(nextStatus);
+          if (tx) {
+            setTransaction(tx);
+            if (tx.stellar_transaction_id) {
+              setTxHash((prev) => prev ?? tx.stellar_transaction_id);
+            }
+          }
 
           if (nextStatus === "completed") {
             stopWatcher();
@@ -139,8 +149,8 @@ export function useCashOutToNaira({
 
           if ((TERMINAL_STATUSES as readonly string[]).includes(nextStatus)) {
             stopWatcher();
-            const detail = transaction?.message
-              ? `Transaction ${nextStatus}: ${transaction.message}`
+            const detail = tx?.message
+              ? `Transaction ${nextStatus}: ${tx.message}`
               : `Transaction ${nextStatus}`;
             setError(new NairaRampError("TRANSACTION_FAILED", detail));
             phaseRef.current = "failed";
@@ -182,9 +192,15 @@ export function useCashOutToNaira({
             setPhase("processing");
           }
         },
-        onComplete: () => {
+        onComplete: (tx?: AnchorTransaction) => {
           if (!isMountedRef.current || attemptId !== attemptIdRef.current) return;
           stopWatcher();
+          if (tx) {
+            setTransaction(tx);
+            if (tx.stellar_transaction_id) {
+              setTxHash((prev) => prev ?? tx.stellar_transaction_id);
+            }
+          }
           setStatus("completed");
           phaseRef.current = "completed";
           setPhase("completed");
@@ -218,6 +234,7 @@ export function useCashOutToNaira({
     phase,
     status,
     transactionId,
+    transaction,
     url,
     txHash,
     error,

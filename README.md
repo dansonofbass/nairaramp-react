@@ -9,14 +9,17 @@ Status: early development, testnet only.
 ## Table of Contents
 
 - [Features](#features)
+- [Architecture](#architecture)
 - [Installation](#installation)
 - [Quick Example](#quick-example)
+- [Runnable Testnet Example](#runnable-testnet-example)
 - [Components](#components)
-  - [PayWithNaira](#paywithnaira)
+  - [PayWithNaira & CashOutToNaira](#paywithnaira--cashouttonaira)
   - [StatusTimeline](#statustimeline)
-- [Hook: usePayWithNaira](#hook-usepaywithnaira)
+- [Hooks & Utilities](#hooks--utilities)
 - [Next.js App Router](#nextjs-app-router)
 - [Nigerian Language Localization](#nigerian-language-localization)
+- [Known Limitations](#known-limitations)
 - [Stellar Wave Program](#stellar-wave-program)
 - [Development & Testing](#development--testing)
 - [Documentation](#documentation)
@@ -28,12 +31,32 @@ Status: early development, testnet only.
 - **Drop-in UI Components**: `<PayWithNaira />` (on-ramp) and `<CashOutToNaira />` (off-ramp) handle button state, popup launching, fallback links, and completion/error callbacks.
 - **Synchronous Popup Launcher**: Pre-opens the anchor window synchronously on user click before awaiting network requests, preventing browser popup blockers from suppressing the anchor interaction.
 - **Resilient Fallback & URL Validation**: Validates anchor URLs (`http:`/`https:`) and renders an inline fallback link (`Continue to the anchor`) if the browser blocks popups.
-- **Phased Lifecycle & Quote Hooks**: `usePayWithNaira()`, `useCashOutToNaira()`, and `useRampQuote()` manage deposit/withdrawal state machines and debounced/pollable SEP-38 rate estimation.
-- **Themeable & Customizable**: Supports `theme` (`"light" | "dark" | "system"`), `className`, and `style` overrides, plus pre-built Nigerian language label sets (`YORUBA_LABELS`, `HAUSA_LABELS`, `IGBO_LABELS`, `PIDGIN_LABELS`).
+- **Phased Lifecycle, Anchor Discovery & Quote Hooks**: `usePayWithNaira()`, `useCashOutToNaira()`, `useRampQuote()`, `useAnchors()`, and `NairaRampProvider` manage deposit/withdrawal state machines, Stellar anchor discovery, on-chain `AnchorTransaction` metadata, and debounced/pollable SEP-38 rate estimation.
+- **Stellar Error Guidance & Explorer Links**: Exhaustive `ERROR_MESSAGES` / `getErrorMessage()` for all 11 `@nairaramp/core` error codes and `getStellarExplorerUrl()` for Testnet/Mainnet Stellar Expert transaction links.
+- **Themeable & Customizable**: Supports `theme` (`"light" | "dark" | "system"`), `className`, and `style` overrides, plus pre-built Nigerian language label sets (`YORUBA_LABELS`, `HAUSA_LABELS`, `IGBO_LABELS`, `PIDGIN_LABELS`) and `failureLabels`.
 - **Visual Status Tracking**: `<StatusTimeline />` visually represents all 6 transaction milestones with 100% coverage across all 15 Stellar SEP-24 transaction statuses.
 - **Full Accessibility (a11y)**: Semantic `<ol>` lists, `aria-current="step"`, live screen-reader status announcements via `aria-live="polite"`, visible focus outlines, and responsive design down to 360 px viewports.
 - **Native Next.js Support**: Built-in `"use client";` directive enables direct import in Next.js Server Component pages without manual wrappers.
 - **Zero Runtime Bloat**: Lightweight dual ESM and CommonJS bundles with TypeScript declarations, with zero dependencies outside of `@nairaramp/core`, `react`, and `react-dom`.
+
+---
+
+## Architecture
+
+`@nairaramp/react` is a pure React UI and state-machine layer. It does not implement SEP protocols, transaction signing, or Horizon calls directly; all Stellar protocol logic lives in `@nairaramp/core`:
+
+```text
+Your React / Next.js App
+  └── @nairaramp/react (Context, Hooks, Accessible UI, Theme, i18n)
+        ├── NairaRampProvider / useAnchors / useRampQuote
+        ├── usePayWithNaira  ──► PayWithNaira  ──► useAnchorPopup (sync window.open)
+        ├── useCashOutToNaira ─► CashOutToNaira ─► StatusTimeline (15 SEP-24 statuses)
+        └── @nairaramp/core (peer dependency)
+              ├── SEP-10 Web Authentication (Freighter / Wallets Kit / Keypair)
+              ├── SEP-24 Interactive Deposit & Withdrawal + Polling Watcher
+              ├── SEP-38 Indicative Price Quotes
+              └── Stellar Horizon Payment Submission
+```
 
 ---
 
@@ -61,7 +84,7 @@ import { PayWithNaira, StatusTimeline } from "@nairaramp/react";
 
 const ramp = createRamp({
   network: "testnet",
-  anchorId: "test-anchor",
+  anchorId: "sdf-testanchor",
   signer: freighterSigner(),
 });
 
@@ -70,12 +93,25 @@ export function Checkout() {
 
   return (
     <div>
-      <PayWithNaira ramp={ramp} assetCode="USDC" onComplete={() => setStatus("completed")} />
+      <PayWithNaira ramp={ramp} assetCode="SRT" onComplete={() => setStatus("completed")} />
       <StatusTimeline status={status} />
     </div>
   );
 }
 ```
+
+---
+
+## Runnable Testnet Example
+
+A complete Vite + React example wired to Stellar Testnet (`sdf-testanchor` at `testanchor.stellar.org`) lives in [`examples/testnet-checkout`](examples/testnet-checkout):
+
+```bash
+pnpm install && pnpm build
+cd examples/testnet-checkout && pnpm install && pnpm dev
+```
+
+It demonstrates anchor discovery (`useAnchors`), live SEP-38 quotes (`useRampQuote`), SEP-24 deposit/withdrawal flows (`PayWithNaira`, `CashOutToNaira`), Nigerian language localization (`StatusTimeline`), error guidance (`getErrorMessage`), and Stellar Expert transaction links (`getStellarExplorerUrl`).
 
 ---
 
@@ -97,20 +133,19 @@ export function Checkout() {
 </NairaRampProvider>
 ```
 
-#### Props (`PayWithNaira`)
-
-The `<PayWithNaira />` component provides a complete payment button, automated anchor popup launcher, fallback link for blocked popups, and live status updates.
-
-#### Props
+#### Props (`PayWithNaira` & `CashOutToNaira`)
 
 | Prop | Type | Default | Description |
 |---|---|---|---|
-| `ramp` | `Ramp` | *required* | Initialized `Ramp` client instance from `@nairaramp/core`. |
-| `assetCode` | `string` | *required* | Target Stellar on-chain asset (e.g. `"USDC"`, `"NGNC"`). |
-| `amount` | `string` | `undefined` | Optional fiat or crypto amount for the deposit. |
-| `label` | `string` | `"Pay with Naira"` | Button text in the idle state. |
-| `onComplete` | `() => void` | `undefined` | Callback fired exactly once when transaction reaches `"completed"`. |
-| `onError` | `(error: NairaRampError) => void` | `undefined` | Callback fired exactly once if deposit or watcher fails. |
+| `ramp` | `Ramp` | *from `NairaRampProvider`* | Initialized `Ramp` client instance from `@nairaramp/core`. Optional when wrapped in `<NairaRampProvider>`. |
+| `assetCode` | `string` | *required* | Target Stellar on-chain asset (e.g. `"SRT"`, `"USDC"`). |
+| `amount` | `string` | `undefined` | Optional fiat or crypto amount for the deposit or withdrawal. |
+| `label` | `string` | `"Pay with Naira"` / `"Cash out to Naira"` | Button text in the idle state. |
+| `theme` | `"light" \| "dark" \| "system"` | `"system"` | Color palette mode. |
+| `className` | `string` | `undefined` | Optional CSS class for the root container. |
+| `style` | `CSSProperties` | `undefined` | Optional inline style overrides for the root container. |
+| `onComplete` | `() => void` / `(txHash?: string) => void` | `undefined` | Callback fired once when transaction reaches `"completed"`. `CashOutToNaira` passes the Stellar `txHash`. |
+| `onError` | `(error: NairaRampError) => void` | `undefined` | Callback fired once if deposit/withdrawal or watcher fails. |
 
 ```tsx
 <PayWithNaira
@@ -150,31 +185,38 @@ Terminal failure statuses (`refunded`, `expired`, `no_market`, `too_small`, `too
 
 ---
 
-## Hook: `usePayWithNaira`
+## Hooks & Utilities
 
-For applications requiring completely bespoke checkout interfaces, the `usePayWithNaira` hook exposes the underlying lifecycle state machine and watcher subscriptions:
+For applications requiring bespoke checkout interfaces, `@nairaramp/react` exports:
+- `usePayWithNaira({ ramp?, assetCode })` — SEP-24 deposit lifecycle + `transaction` & `stellarTransactionId` metadata.
+- `useCashOutToNaira({ ramp?, assetCode })` — SEP-24 withdrawal lifecycle + automatic `completeWithdrawal` & `txHash`.
+- `useRampQuote({ ramp?, sellAsset, buyAsset, sellAmount?, buyAmount?, context?, debounceMs?, pollIntervalMs?, enabled? })` — Debounced, pollable SEP-38 rate estimation.
+- `useAnchors({ network?, country?, assetCode?, sep? })` — Memoized discovery over `@nairaramp/core`'s anchor registry.
+- `ERROR_MESSAGES` / `getErrorMessage(error, overrides?)` — Actionable user-facing guidance for every `NairaRampErrorCode`.
+- `getStellarExplorerUrl(txHash, network?)` — Validated Stellar Expert transaction URL builder.
 
 ```tsx
 import { createRamp, freighterSigner } from "@nairaramp/core";
-import { usePayWithNaira } from "@nairaramp/react";
+import { usePayWithNaira, getErrorMessage, getStellarExplorerUrl } from "@nairaramp/react";
 
 const ramp = createRamp({
   network: "testnet",
-  anchorId: "test-anchor",
+  anchorId: "sdf-testanchor",
   signer: freighterSigner(),
 });
 
 export function CustomCheckout() {
-  const { start, phase, url, error, reset } = usePayWithNaira({
+  const { start, phase, url, stellarTransactionId, error, reset } = usePayWithNaira({
     ramp,
-    assetCode: "USDC",
+    assetCode: "SRT",
   });
+  const explorerUrl = getStellarExplorerUrl(stellarTransactionId, "testnet");
 
   return (
     <div>
       {phase === "idle" && (
-        <button type="button" onClick={() => start("10000")}>
-          Pay ₦10,000 with Naira
+        <button type="button" onClick={() => start("10")}>
+          Pay with Naira
         </button>
       )}
 
@@ -187,11 +229,20 @@ export function CustomCheckout() {
       )}
 
       {phase === "processing" && <p>Processing on Stellar network...</p>}
-      {phase === "completed" && <p>Deposit confirmed!</p>}
+      {phase === "completed" && (
+        <p>
+          Deposit confirmed!{" "}
+          {explorerUrl && (
+            <a href={explorerUrl} target="_blank" rel="noopener noreferrer">
+              View on Stellar Expert
+            </a>
+          )}
+        </p>
+      )}
 
       {phase === "failed" && (
         <div>
-          <p>Payment failed: {error?.message}</p>
+          <p>Payment failed: {getErrorMessage(error)}</p>
           <button type="button" onClick={reset}>Try again</button>
         </div>
       )}
@@ -239,6 +290,15 @@ You can easily translate `<StatusTimeline />` labels into Nigerian languages suc
 
 ---
 
+## Known Limitations
+
+- **Testnet only today**: `@nairaramp/core@0.1.0` currently ships with `sdf-testanchor` on Stellar Testnet. Mainnet Nigerian NGN anchors require upstream verification and registry entries in `nairaramp-core`.
+- **Popup & mobile in-app browsers**: Although popups are opened synchronously on click and fall back to an inline link when blocked, restrictive mobile webviews may require users to tap the fallback link manually.
+- **SEP-38 quote availability**: `useRampQuote` depends on the selected anchor advertising `sep38` and supporting the requested asset pair.
+- **Withdrawal prerequisites**: Completing a SEP-24 withdrawal (`completeWithdrawal`) requires a funded Stellar account holding a trustline and sufficient balance for the withdrawn asset.
+
+---
+
 ## Stellar Wave Program
 
 This repository participates in the **Stellar Wave** program on Drips. Contributors can pick up curated seed issues, submit pull requests, and earn points:
@@ -271,6 +331,9 @@ pnpm test
 
 # Run tests with v8 coverage report
 pnpm test:coverage
+
+# Run opt-in live Stellar Testnet integration tests against testanchor.stellar.org
+RUN_TESTNET_TESTS=1 pnpm test:testnet
 ```
 
 ---

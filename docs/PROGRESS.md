@@ -210,3 +210,16 @@
   - `pnpm build`: Built ESM, CJS, and DTS bundles cleanly (exit code 0).
   - `pnpm test:coverage`: 10 test files, 73 tests passed; 98.68% statements, 91.69% branches, 100% functions, 99.55% lines (exit code 0).
 - **Open issues:** None.
+
+
+## 2026-11-28 - Stellar Wave Quality, Testnet Verification & v0.2.0 Preparation
+
+- **What was built:**
+  - `src/useAnchors.ts`, `src/errorMessages.ts`, `src/utils.ts`, `src/usePayWithNaira.ts`, `src/useCashOutToNaira.ts`, `src/index.ts`: Added `useAnchors`, exhaustive `ERROR_MESSAGES`/`getErrorMessage`, `getStellarExplorerUrl`, and `transaction`/`stellarTransactionId` metadata tracking (`8d4200e`).
+  - `test/coreIntegration.test.tsx`, `test/testnet.integration.test.tsx`: Added real `@nairaramp/core` offline contract tests and opt-in live Stellar Testnet integration tests (`RUN_TESTNET_TESTS=1 pnpm test:testnet`) verified passing against `testanchor.stellar.org` (`d8b0524`).
+  - `test/fixtures/sepPayloads.ts`, `test/fuzz.test.tsx`: Added deterministic seeded fuzz tests (250 URL cases, 200 explorer hash cases, 50 adversarial status strings) and SEP-24/SEP-38 lifecycle replay fixtures (`df29598`).
+  - `README.md`, `docs/API.md`: Fixed README Quick Example (`sdf-testanchor`/`SRT`), aligned `ramp?: Ramp` optionality, added Architecture Overview, Known Limitations, and new API documentation (`016e369`).
+  - `examples/testnet-checkout/`: Added 5-minute runnable Vite + React Stellar Testnet example.
+  - Bumped package to `0.2.0` (`package.json`, `src/index.ts`, `test/smoke.test.ts`, `docs/API.md`, `CHANGELOG.md`).
+  - Closed stale already-merged GitHub issues #1–#9 and opened fresh Stellar Wave contributor issues.
+- **Open issues:** `npm publish` and `v0.2.0` tag/release pending PR merge.

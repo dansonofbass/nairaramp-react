@@ -23,3 +23,19 @@ export function isSafeHttpUrl(rawUrl: string): boolean {
   }
 }
 
+/**
+ * Builds a Stellar Expert transaction explorer URL for a 64-char hex Stellar
+ * transaction hash. Returns `undefined` if `txHash` is not a valid hex hash.
+ */
+export function getStellarExplorerUrl(
+  txHash: string | undefined,
+  network: "testnet" | "mainnet" = "testnet"
+): string | undefined {
+  if (!txHash || !/^[0-9a-fA-F]{64}$/.test(txHash)) {
+    return undefined;
+  }
+  const segment = network === "mainnet" ? "public" : "testnet";
+  return `https://stellar.expert/explorer/${segment}/tx/${txHash}`;
+}
+
+
