@@ -28,7 +28,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "test:testnet": "vitest run test/testnet.integration.test.tsx"
   },
   "peerDependencies": {
     "@nairaramp/core": "^0.1.0",
