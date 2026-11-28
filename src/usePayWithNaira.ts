@@ -27,6 +27,8 @@ export interface UsePayWithNairaResult {
   phase: PayWithNairaPhase;
   status: TransactionStatus | string | undefined;
   transactionId: string | undefined;
+  transaction: AnchorTransaction | undefined;
+  stellarTransactionId: string | undefined;
   url: string | undefined;
   error: NairaRampError | undefined;
   reset: () => void;
@@ -40,6 +42,8 @@ export function usePayWithNaira({
   const [phase, setPhase] = useState<PayWithNairaPhase>("idle");
   const [status, setStatus] = useState<TransactionStatus | string | undefined>(undefined);
   const [transactionId, setTransactionId] = useState<string | undefined>(undefined);
+  const [transaction, setTransaction] = useState<AnchorTransaction | undefined>(undefined);
+  const [stellarTransactionId, setStellarTransactionId] = useState<string | undefined>(undefined);
   const [url, setUrl] = useState<string | undefined>(undefined);
   const [error, setError] = useState<NairaRampError | undefined>(undefined);
 
@@ -68,6 +72,8 @@ export function usePayWithNaira({
       setPhase("idle");
       setStatus(undefined);
       setTransactionId(undefined);
+      setTransaction(undefined);
+      setStellarTransactionId(undefined);
       setUrl(undefined);
       setError(undefined);
     }
@@ -83,6 +89,8 @@ export function usePayWithNaira({
       phaseRef.current = "starting";
       if (isMountedRef.current) {
         setPhase("starting");
+        setTransaction(undefined);
+        setStellarTransactionId(undefined);
         setError(undefined);
       }
 
@@ -118,10 +126,16 @@ export function usePayWithNaira({
       const subscription = ramp.watch(id, {
         onStatus: (
           nextStatus: TransactionStatus | string,
-          transaction?: AnchorTransaction
+          tx?: AnchorTransaction
         ) => {
           if (!isMountedRef.current || attemptId !== attemptIdRef.current) return;
           setStatus(nextStatus);
+          if (tx) {
+            setTransaction(tx);
+            if (tx.stellar_transaction_id) {
+              setStellarTransactionId(tx.stellar_transaction_id);
+            }
+          }
 
           if (nextStatus === "completed") {
             stopWatcher();
@@ -131,8 +145,8 @@ export function usePayWithNaira({
             (TERMINAL_STATUSES as readonly string[]).includes(nextStatus)
           ) {
             stopWatcher();
-            const detail = transaction?.message
-              ? `Transaction ${nextStatus}: ${transaction.message}`
+            const detail = tx?.message
+              ? `Transaction ${nextStatus}: ${tx.message}`
               : `Transaction ${nextStatus}`;
             setError(new NairaRampError("TRANSACTION_FAILED", detail));
             phaseRef.current = "failed";
@@ -148,9 +162,15 @@ export function usePayWithNaira({
             setPhase("processing");
           }
         },
-        onComplete: () => {
+        onComplete: (tx?: AnchorTransaction) => {
           if (!isMountedRef.current || attemptId !== attemptIdRef.current) return;
           stopWatcher();
+          if (tx) {
+            setTransaction(tx);
+            if (tx.stellar_transaction_id) {
+              setStellarTransactionId(tx.stellar_transaction_id);
+            }
+          }
           setStatus("completed");
           phaseRef.current = "completed";
           setPhase("completed");
@@ -185,6 +205,8 @@ export function usePayWithNaira({
     phase,
     status,
     transactionId,
+    transaction,
+    stellarTransactionId,
     url,
     error,
     reset,

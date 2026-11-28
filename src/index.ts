@@ -45,3 +45,11 @@ export {
   type UseRampQuoteOptions,
   type UseRampQuoteResult,
 } from "./useRampQuote";
+export {
+  useAnchors,
+  type UseAnchorsOptions,
+  type UseAnchorsResult,
+  type SupportedSep,
+} from "./useAnchors";
+export { ERROR_MESSAGES, getErrorMessage } from "./errorMessages";
+export { getStellarExplorerUrl } from "./utils";
