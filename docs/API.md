@@ -17,7 +17,10 @@ Exported from `@nairaramp/react`:
 - `useCashOutToNaira`
 - `CashOutToNaira`
 - `useRampQuote`
+- `useAnchors`
 - `StatusTimeline`
+- `ERROR_MESSAGES`, `getErrorMessage`
+- `getStellarExplorerUrl`
 - Supporting TypeScript types and constants:
   - `NairaRampProviderProps`
   - `UsePayWithNairaOptions`, `UsePayWithNairaResult`, `PayWithNairaPhase`
@@ -25,6 +28,7 @@ Exported from `@nairaramp/react`:
   - `UseCashOutToNairaOptions`, `UseCashOutToNairaResult`, `CashOutToNairaPhase`
   - `CashOutToNairaProps`
   - `UseRampQuoteOptions`, `UseRampQuoteResult`
+  - `UseAnchorsOptions`, `UseAnchorsResult`, `SupportedSep`
   - `StatusTimelineProps`, `TimelineStep`, `StatusMapping`, `StepStatusMapping`, `FailureStatusLabel`, `FailureStatusMapping`, `TIMELINE_STEPS`, `STATUS_MAP`
   - `YORUBA_LABELS`, `HAUSA_LABELS`, `IGBO_LABELS`, `PIDGIN_LABELS`
   - `ThemeMode`
@@ -55,13 +59,13 @@ function usePayWithNaira(options: UsePayWithNairaOptions): UsePayWithNairaResult
 
 ```typescript
 interface UsePayWithNairaOptions {
-  ramp: Ramp;
+  ramp?: Ramp;
   assetCode: string;
 }
 ```
 
-- `ramp`: An initialized `Ramp` client instance from `@nairaramp/core` (`createRamp`).
-- `assetCode`: The target on-chain asset to purchase (e.g., `"USDC"`, `"NGNC"`).
+- `ramp`: Optional `Ramp` client instance from `@nairaramp/core` (`createRamp`) when wrapped in `<NairaRampProvider>`.
+- `assetCode`: The target on-chain asset to purchase (e.g., `"SRT"`, `"USDC"`).
 
 ### Return Value
 
@@ -71,6 +75,8 @@ interface UsePayWithNairaResult {
   phase: PayWithNairaPhase;
   status: TransactionStatus | string | undefined;
   transactionId: string | undefined;
+  transaction: AnchorTransaction | undefined;
+  stellarTransactionId: string | undefined;
   url: string | undefined;
   error: NairaRampError | undefined;
   reset: () => void;
@@ -81,6 +87,8 @@ interface UsePayWithNairaResult {
 - `phase`: Current high-level lifecycle phase (`PayWithNairaPhase`).
 - `status`: Low-level anchor transaction status (`TransactionStatus` or string).
 - `transactionId`: Anchor transaction ID returned by `ramp.deposit`.
+- `transaction`: Latest `AnchorTransaction` payload received from the watcher (`amount_in`, `amount_out`, `message`, `stellar_transaction_id`, etc.).
+- `stellarTransactionId`: On-chain Stellar transaction hash once reported by the anchor.
 - `url`: Hosted anchor URL for user interaction.
 - `error`: Normalized `NairaRampError` if an error occurred during deposit or polling.
 - `reset()`: Resets hook state back to `"idle"` and cancels any active watcher.
@@ -160,7 +168,7 @@ A drop-in UI component providing a complete payment button, anchor popup launche
 
 ```typescript
 interface PayWithNairaProps {
-  ramp: Ramp;
+  ramp?: Ramp;
   assetCode: string;
   amount?: string;
   onComplete?: () => void;
@@ -172,7 +180,7 @@ interface PayWithNairaProps {
 }
 ```
 
-- `ramp` *(required)*: `Ramp` instance from `@nairaramp/core`.
+- `ramp` *(optional when wrapped in `<NairaRampProvider>`)*: `Ramp` instance from `@nairaramp/core`.
 - `assetCode` *(required)*: Stellar asset code (e.g., `"USDC"`).
 - `amount` *(optional)*: Fiat or crypto amount passed to `ramp.deposit`.
 - `onComplete` *(optional)*: Callback invoked exactly once when the transaction completes.
@@ -337,7 +345,7 @@ function useCashOutToNaira(options: UseCashOutToNairaOptions): UseCashOutToNaira
 ```
 
 - **Phases (`CashOutToNairaPhase`)**: `"idle" | "starting" | "awaiting_user" | "completing" | "processing" | "completed" | "failed"`.
-- **Return**: `{ start, phase, status, transactionId, url, txHash, error, reset }`.
+- **Return**: `{ start, phase, status, transactionId, transaction, url, txHash, error, reset }`.
 
 ---
 
@@ -404,3 +412,46 @@ interface NairaRampProviderProps {
 function NairaRampProvider(props: NairaRampProviderProps): ReactElement;
 function useNairaRamp(overrideRamp?: Ramp): Ramp;
 ```
+
+---
+
+## 9. `useAnchors`
+
+Memoized React hook wrapping `@nairaramp/core`'s `listAnchors()` with optional client-side filtering by Stellar `assetCode` and supported `sep`.
+
+```typescript
+interface UseAnchorsOptions {
+  network?: "testnet" | "mainnet";
+  country?: string;
+  assetCode?: string;
+  sep?: "sep6" | "sep10" | "sep12" | "sep24" | "sep38";
+}
+
+interface UseAnchorsResult {
+  anchors: AnchorEntry[];
+  getAnchorById: (id: string) => AnchorEntry | undefined;
+}
+
+function useAnchors(options?: UseAnchorsOptions): UseAnchorsResult;
+```
+
+---
+
+## 10. Error Guidance & Stellar Explorer Helpers
+
+```typescript
+const ERROR_MESSAGES: Record<NairaRampErrorCode, string>;
+
+function getErrorMessage(
+  error: NairaRampError | undefined,
+  overrides?: Partial<Record<NairaRampErrorCode, string>>
+): string | undefined;
+
+function getStellarExplorerUrl(
+  txHash: string | undefined,
+  network?: "testnet" | "mainnet"
+): string | undefined;
+```
+
+- `ERROR_MESSAGES` / `getErrorMessage`: Maps all 11 `@nairaramp/core` error codes to concise user-facing guidance with optional per-code overrides.
+- `getStellarExplorerUrl`: Validates a 64-character hex Stellar transaction hash and returns a Stellar Expert URL (`testnet` or `public`), or `undefined` if invalid.
