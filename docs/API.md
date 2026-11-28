@@ -38,7 +38,7 @@ Exported from `@nairaramp/react`:
 ## 1. `VERSION`
 
 ```typescript
-const VERSION = "0.1.0";
+const VERSION = "0.2.0";
 ```
 
 Package semver string representing the installed `@nairaramp/react` version.

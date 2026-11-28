@@ -7,9 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [Unreleased]
+## [0.2.0] - 2026-11-28
 
 ### Added
+- **`useAnchors` hook**: Memoized discovery over `@nairaramp/core`'s anchor registry with filtering by `network`, `country`, `assetCode`, and `sep`.
+- **On-chain Transaction Metadata**: Exposed `transaction?: AnchorTransaction` (and `stellarTransactionId` on `usePayWithNaira`, plus `txHash` population from `AnchorTransaction` on `useCashOutToNaira`).
+- **Stellar Error Guidance & Explorer Links**: Exported exhaustive `ERROR_MESSAGES`, `getErrorMessage(error, overrides?)`, and `getStellarExplorerUrl(txHash, network?)`.
+- **Real `@nairaramp/core` & Live Stellar Testnet Tests**: Added offline contract integration tests (`test/coreIntegration.test.tsx`) and opt-in live Stellar Testnet tests (`RUN_TESTNET_TESTS=1 pnpm test:testnet`) verified against `sdf-testanchor` (`testanchor.stellar.org`).
+- **Deterministic Fuzz Tests & SEP Fixtures**: Added seeded property/fuzz tests (`test/fuzz.test.tsx`) and realistic SEP-24/SEP-38 payload fixtures (`test/fixtures/sepPayloads.ts`).
+- **Runnable Stellar Testnet Example**: Added `examples/testnet-checkout` (Vite + React) wired to `sdf-testanchor`.
 - **`NairaRampProvider` & `useNairaRamp`**: Optional React Context provider so hooks and components can consume `ramp` without prop drilling while still supporting explicit `ramp` overrides.
 - **`StatusTimeline` `failureLabels`**: Added `failureLabels?: Partial<Record<FailureStatusLabel, string>>` prop for localizing terminal failure and unknown-status labels.
 - **`CashOutToNaira` Parity**: Added `theme`, `className`, and `style` props plus unmount popup cleanup via shared `useAnchorPopup` helper.
